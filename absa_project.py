@@ -135,7 +135,9 @@ def predict_aspect_sentiment(text: str, aspects: Iterable[str] | None = None) ->
     """
     if not isinstance(text, str) or not text.strip():
         return []
-    tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", text.lower().replace("’", "'"))
+    # Match the original string so offsets and evidence preserve casing and apostrophes.
+    token_matches = list(re.finditer(r"[A-Za-z]+(?:['’][A-Za-z]+)?", text))
+    tokens = [match.group().lower().replace("’", "'") for match in token_matches]
     if aspects is None:
         nlp = load_spacy_model()
         aspects = extract_aspects(text, nlp=nlp)
@@ -151,11 +153,13 @@ def predict_aspect_sentiment(text: str, aspects: Iterable[str] | None = None) ->
         aspect_items.append((aspect, phrase_tokens, positions))
     scores = {aspect: 0 for aspect, _, _ in aspect_items}
     evidence = {aspect: [] for aspect, _, _ in aspect_items}
+    spans = {aspect: [] for aspect, _, _ in aspect_items}
     for i, word in enumerate(tokens):
         if word not in POSITIVE_WORDS and word not in NEGATIVE_WORDS:
             continue
         polarity = 1 if word in POSITIVE_WORDS else -1
-        if any(w in NEGATIONS for w in tokens[max(0, i - 3):i]):
+        negated = any(w in NEGATIONS for w in tokens[max(0, i - 3):i])
+        if negated:
             polarity *= -1
         nearest = None
         nearest_distance = 5
@@ -167,12 +171,17 @@ def predict_aspect_sentiment(text: str, aspects: Iterable[str] | None = None) ->
         if nearest is not None and nearest_distance <= 4:
             scores[nearest] += polarity
             evidence[nearest].append(word)
+            match = token_matches[i]
+            spans[nearest].append({
+                "start": match.start(), "end": match.end(), "text": match.group(),
+                "polarity": "positive" if polarity > 0 else "negative", "negated": negated,
+            })
     results = []
     for aspect, _, _ in aspect_items:
         score = scores[aspect]
         label = "positive" if score > 0 else "negative" if score < 0 else "unknown"
         results.append({"aspect": aspect, "sentiment": label, "score": score,
-                        "evidence": evidence[aspect], "method": "lexicon-proximity baseline"})
+                        "evidence": evidence[aspect], "evidence_spans": spans[aspect], "method": "lexicon-proximity baseline"})
     return results
 
 

@@ -1,3 +1,4 @@
+import api
 from api import AnalyzeRequest, analyze
 
 
@@ -28,3 +29,18 @@ def test_api_does_not_claim_review_prediction_without_artifact(monkeypatch, tmp_
         assert result["aspects"][0]["sentiment"] == "negative"
     finally:
         analyze.__globals__["_load_review_model"].cache_clear()
+
+
+def test_evidence_spans_are_exact_and_aspect_specific(monkeypatch):
+    monkeypatch.setattr(api, "_load_review_model", lambda: None)
+    text = "📱 The camera is GREAT, but the battery is terrible."
+    result = api.analyze(api.AnalyzeRequest(text=text, aspects=["camera", "battery", "screen"]))
+    camera, battery, screen = result["aspects"]
+    assert camera["sentiment"] == "positive"
+    assert battery["sentiment"] == "negative"
+    assert screen["evidence_spans"] == []
+    assert result["aspect_method_is_heuristic"]
+    assert [camera["evidence_spans"][0]["text"], battery["evidence_spans"][0]["text"]] == ["GREAT", "terrible"]
+    for item in (camera, battery):
+        for span in item["evidence_spans"]:
+            assert text[span["start"]:span["end"]] == span["text"]

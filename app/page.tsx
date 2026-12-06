@@ -10,11 +10,13 @@ const HeroScene = dynamic(() => import("./components/hero-scene"), {
   loading: () => <div className="scene-loading"><div className="loading-orb" /></div>,
 });
 
+type EvidenceSpan = { start: number; end: number; text: string; polarity: "positive" | "negative"; negated: boolean };
 type AspectResult = {
   aspect: string;
   sentiment: "positive" | "negative" | "unknown" | string;
   score: number;
   evidence: string[];
+  evidence_spans?: EvidenceSpan[];
   method: string;
 };
 type AnalysisResult = {
@@ -27,6 +29,29 @@ type AnalysisResult = {
   review_model_kind: string | null;
   message: string;
 };
+function EvidencePreview({ review, spans }: { review: string; spans: EvidenceSpan[] }) {
+  const points = Array.from(review);
+  // Service offsets count Unicode code points, not JavaScript's UTF-16 units.
+  const usable = spans.filter((span) => Number.isInteger(span.start) && Number.isInteger(span.end)
+      && span.start >= 0 && span.start < span.end && span.end <= points.length
+      && points.slice(span.start, span.end).join("") === span.text)
+    .sort((a, b) => a.start - b.start);
+  if (!usable.length) return null;
+  const highlighted = [];
+  let cursor = Math.max(0, usable[0].start - 40);
+  const from = cursor;
+  for (const span of usable) {
+    if (span.start < cursor) continue;
+    highlighted.push(points.slice(cursor, span.start).join(""));
+    highlighted.push(<mark key={span.start} title={span.negated ? `Negated · ${span.polarity} contribution` : `${span.polarity} contribution`}>{span.text}</mark>);
+    cursor = span.end;
+  }
+  const end = Math.min(points.length, cursor + 40);
+  return <blockquote style={{ whiteSpace: "pre-wrap", margin: "0.5rem 0" }}>
+    {from > 0 ? "…" : ""}{highlighted}{points.slice(cursor, end).join("")}{end < points.length ? "…" : ""}
+  </blockquote>;
+}
+
 const SAMPLE = "The coffee was excellent, but the packaging was terrible. The delivery was quick.";
 
 function sentimentClass(value: string) {
@@ -168,6 +193,7 @@ export default function Home() {
                     {result.aspects.map((item, index) => (
                       <motion.div className="aspect-row" key={item.aspect + index} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.08 }}>
                         <div className="aspect-row-main"><span className="aspect-number">{String(index + 1).padStart(2, "0")}</span><div className="aspect-name-wrap"><strong>{item.aspect}</strong><span>{item.evidence.length ? `Evidence: ${item.evidence.join(", ")}` : "No lexicon evidence found"}</span></div><span className={`sentiment-pill ${sentimentClass(item.sentiment)}`}>{item.sentiment}</span></div>
+                        {item.evidence_spans?.length ? <EvidencePreview review={result.input_text} spans={item.evidence_spans} /> : null}
                       </motion.div>
                     ))}
                     {!result.aspects.length && <p className="no-aspects">No aspects were detected. Try adding aspect terms in the input panel.</p>}
