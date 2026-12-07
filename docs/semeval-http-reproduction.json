@@ -1,0 +1,19 @@
+{
+  "official_dataset": "https://alt.qcri.org/semeval2014/task4/index.php?id=data-and-tools",
+  "experiment": "local FastAPI in-process HTTP acceptance of hash-verified optional supervised candidate",
+  "candidate_source_commit": "332b0b3f8a55506b92f18063da237cfa331648c9",
+  "train_sha256": "223601da1bded6caa4ef9cf91a7007578141ca6d8ed50d5a5c217565f89d2fc5",
+  "holdout_sha256": "f21509cfa37e16534cd5b2da043be487355b64ef48fe8d6aaacaeca6b49cc0fb",
+  "all_responses_successful_and_no_store": true,
+  "live": false,
+  "scope": "Restaurants benchmark only; trained with official training split. Review-level artifact was disabled to isolate aspect inference. No model, corpus text, or individual predictions committed.",
+  "http_evidence": {
+    "verified_model_sha256": "0c87690ead2e83df26b5490cc18e5fa0752271a86889bb4ff2f842b74c19dc85",
+    "sentence_count": 800,
+    "expected_joint": 1134,
+    "predicted_joint": 1171,
+    "matched_joint": 646,
+    "joint_f1": 0.5605206073752711,
+    "rows_with_corrected_leading_whitespace": 0
+  }
+}
