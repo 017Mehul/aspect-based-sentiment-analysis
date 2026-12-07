@@ -55,3 +55,38 @@ def test_supervised_absa_writes_separate_stage_metrics(tmp_path):
     assert "end_to_end_joint_exact_span_and_polarity" in result
     assert (tmp_path / "outputs" / "semeval_absa_metrics.json").is_file()
     assert (tmp_path / "outputs" / "supervised_absa_models.joblib").is_file()
+
+
+def test_evaluated_artifact_can_be_served_and_wrong_digest_fails(tmp_path, monkeypatch):
+    import hashlib
+    import pytest
+    from fastapi import HTTPException
+    from api import AnalyzeRequest, analyze, ready
+    from fastapi import Response
+
+    train = tmp_path / "train.xml"
+    test = tmp_path / "test.xml"
+    rows = [
+        ("The food is good.", "food", "positive", "4", "8"),
+        ("The service is bad.", "service", "negative", "4", "11"),
+        ("The meal is excellent.", "meal", "positive", "4", "8"),
+        ("The staff was terrible.", "staff", "negative", "4", "9"),
+    ]
+    _write_xml(train, rows)
+    _write_xml(test, [("The food tastes good.", "food", "positive", "4", "8")])
+    evaluate(train, test, tmp_path)
+    artifact = tmp_path / "supervised_absa_models.joblib"
+    monkeypatch.setenv("ABSA_SUPERVISED_ARTIFACT_PATH", str(artifact))
+    monkeypatch.setenv("ABSA_SUPERVISED_ARTIFACT_SHA256", hashlib.sha256(artifact.read_bytes()).hexdigest())
+    monkeypatch.setenv("ABSA_REVIEW_MODEL_PATH", str(tmp_path / "absent"))
+    assert ready(Response()) == {"status": "ready", "supervised": True}
+    response = analyze(AnalyzeRequest(text="The food is good."))
+    assert not response["aspect_method_is_heuristic"]
+    assert response["aspects"][0]["aspect"] == "food"
+    monkeypatch.setenv("ABSA_SUPERVISED_ARTIFACT_SHA256", "0" * 64)
+    health_response = Response()
+    assert ready(health_response)["status"] == "unavailable"
+    assert health_response.status_code == 503
+    with pytest.raises(HTTPException) as exc:
+        analyze(AnalyzeRequest(text="The food is good."))
+    assert exc.value.status_code == 503

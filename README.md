@@ -206,3 +206,15 @@ The SemEval experiment is separate from the deployed Amazon review-level classif
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE).
+
+### Optional supervised API release
+
+Train and evaluate with the documented SemEval command. The resulting
+`supervised_absa_models.joblib` is not checked in. For a trusted release, set
+`ABSA_SUPERVISED_ARTIFACT_PATH` and `ABSA_SUPERVISED_ARTIFACT_SHA256` to an operator-approved
+artifact path and SHA-256 obtained from an independently trusted release manifest.
+Never use a joblib supplied by an API caller. Restart after changing the artifact.
+Use `GET /ready` for readiness and `GET /health` for liveness. An invalid configured
+artifact fails automatic inference with 503 rather than silently switching models.
+Manual aspect terms remain an explicitly labelled heuristic. Validate held-out
+joint exact-span/polarity performance in the intended deployment domain before release.

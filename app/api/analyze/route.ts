@@ -5,17 +5,35 @@ export const maxDuration = 60;
 
 export async function POST(request: Request) {
   let payload: { text?: unknown; aspects?: unknown };
+  const maxBytes = 48 * 1024;
+  const reader = request.body?.getReader();
+  if (!reader) return NextResponse.json({ error: "Send a valid JSON request." }, { status: 400 });
   try {
-    payload = await request.json();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let size = 0;
+    let body = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        void reader.cancel().catch(() => {});
+        return NextResponse.json({ error: "Analysis request is too large." }, { status: 413 });
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    const parsed: unknown = JSON.parse(body + decoder.decode());
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Expected object");
+    payload = parsed;
   } catch {
-    return NextResponse.json({ error: "Send a valid JSON request." }, { status: 400 });
+    return NextResponse.json({ error: "Send a valid JSON object." }, { status: 400 });
   }
 
   const text = typeof payload.text === "string" ? payload.text.trim() : "";
   if (!text) {
     return NextResponse.json({ error: "Enter a review before analyzing it." }, { status: 400 });
   }
-  if (text.length > 4000) {
+  if (Array.from(text).length > 4000) {
     return NextResponse.json({ error: "Keep the review under 4,000 characters." }, { status: 400 });
   }
 
@@ -42,7 +60,10 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(50_000),
       cache: "no-store",
     });
-    const result = await upstream.json().catch(() => ({ error: "The inference service returned an unreadable response." }));
+    const result = await upstream.json().catch(() => null);
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      return NextResponse.json({ error: "The inference service returned an unreadable response." }, { status: 502 });
+    }
     return NextResponse.json(result, { status: upstream.status, headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json(

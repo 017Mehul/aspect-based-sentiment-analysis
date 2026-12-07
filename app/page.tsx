@@ -14,7 +14,7 @@ type EvidenceSpan = { start: number; end: number; text: string; polarity: "posit
 type AspectResult = {
   aspect: string;
   sentiment: "positive" | "negative" | "unknown" | string;
-  score: number;
+  score: number | null;
   evidence: string[];
   evidence_spans?: EvidenceSpan[];
   method: string;
@@ -192,7 +192,7 @@ export default function Home() {
                   <div className="aspect-list">
                     {result.aspects.map((item, index) => (
                       <motion.div className="aspect-row" key={item.aspect + index} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.08 }}>
-                        <div className="aspect-row-main"><span className="aspect-number">{String(index + 1).padStart(2, "0")}</span><div className="aspect-name-wrap"><strong>{item.aspect}</strong><span>{item.evidence.length ? `Evidence: ${item.evidence.join(", ")}` : "No lexicon evidence found"}</span></div><span className={`sentiment-pill ${sentimentClass(item.sentiment)}`}>{item.sentiment}</span></div>
+                        <div className="aspect-row-main"><span className="aspect-number">{String(index + 1).padStart(2, "0")}</span><div className="aspect-name-wrap"><strong>{item.aspect}</strong><span>{item.evidence.length ? `Evidence: ${item.evidence.join(", ")}` : result.aspect_method_is_heuristic ? "No lexicon evidence found" : "Supervised prediction; no keyword rationale"}</span></div><span className={`sentiment-pill ${sentimentClass(item.sentiment)}`}>{item.sentiment}</span></div>
                         {item.evidence_spans?.length ? <EvidencePreview review={result.input_text} spans={item.evidence_spans} /> : null}
                       </motion.div>
                     ))}
@@ -215,7 +215,7 @@ export default function Home() {
         </div>
         <div className="steps-grid">
           <motion.article className="step-card" whileHover={{ y: -5 }} transition={{ duration: 0.2 }}><div className="step-top"><span>01</span><div className="step-icon"><ScanSearch size={20} /></div></div><h3>Extract aspects</h3><p>Use supplied aspect terms or the existing spaCy noun-phrase extraction path when the language model is installed.</p><div className="step-line"><span style={{ width: "36%" }} /></div></motion.article>
-          <motion.article className="step-card" whileHover={{ y: -5 }} transition={{ duration: 0.2 }}><div className="step-top"><span>02</span><div className="step-icon"><Activity size={20} /></div></div><h3>Estimate polarity</h3><p>The current aspect demo uses a transparent proximity lexicon. Its heuristic status is always shown with results.</p><div className="step-line"><span style={{ width: "67%" }} /></div></motion.article>
+          <motion.article className="step-card" whileHover={{ y: -5 }} transition={{ duration: 0.2 }}><div className="step-top"><span>02</span><div className="step-icon"><Activity size={20} /></div></div><h3>Estimate polarity</h3><p>The service identifies supervised and heuristic results separately. Manual aspect terms use the transparent proximity lexicon.</p><div className="step-line"><span style={{ width: "67%" }} /></div></motion.article>
           <motion.article className="step-card" whileHover={{ y: -5 }} transition={{ duration: 0.2 }}><div className="step-top"><span>03</span><div className="step-icon"><Sparkles size={20} /></div></div><h3>Report honestly</h3><p>If a trained review-level artifact exists, the API returns its prediction. Otherwise, the UI says it is unavailable.</p><div className="step-line"><span style={{ width: "100%" }} /></div></motion.article>
         </div>
         <div className="research-note"><div className="research-note-icon"><FlaskConical size={20} /></div><div><strong>Research-grade transparency</strong><p>Review-level star-rating labels do not validate aspect-level sentiment. This UI keeps those tasks separate and does not display benchmark figures as live predictions.</p></div><a href="https://github.com/017Mehul/aspect-based-sentiment-analysis/blob/audit/fix-absa-pipeline/EXPERIMENT_RESULTS.md" target="_blank" rel="noreferrer">Read experiment notes <ArrowRight size={15} /></a></div>

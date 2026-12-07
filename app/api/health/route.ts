@@ -13,15 +13,15 @@ export async function GET() {
   }
 
   try {
-    // Render's free instance may sleep when idle. Calling /health on page load
+    // Render's free instance may sleep when idle. Checking /ready on page load
     // wakes it before the user submits an analysis request.
-    const response = await fetch(`${backend}/health`, {
+    const response = await fetch(`${backend}/ready`, {
       method: "GET",
       cache: "no-store",
       signal: AbortSignal.timeout(55_000),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
+    if (!response.ok || data.status !== "ready") {
       return NextResponse.json(
         { status: "unavailable", error: "The Python service returned an unhealthy response.", upstreamStatus: response.status },
         { status: 503, headers: { "Cache-Control": "no-store" } },
@@ -30,7 +30,7 @@ export async function GET() {
     return NextResponse.json({ status: "ready", backend: data }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json(
-      { status: "warming", error: "The Python service is starting up. Please retry shortly." },
+      { status: "unavailable", error: "The Python service could not be reached. Please retry shortly." },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
