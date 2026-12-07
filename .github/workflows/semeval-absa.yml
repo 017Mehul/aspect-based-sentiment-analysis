@@ -41,8 +41,10 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 2 \
             "https://raw.githubusercontent.com/HSLCY/ABSA-BERT-pair/master/data/semeval2014/Restaurants_Test_Gold.xml" \
             --output data/Restaurants_Test_Gold.xml
-          test "$(wc -c < data/Restaurants_Train_v2.xml)" -gt 100000
-          test "$(wc -c < data/Restaurants_Test_Gold.xml)" -gt 100000
+          printf '%s  %s\n' \
+            "223601da1bded6caa4ef9cf91a7007578141ca6d8ed50d5a5c217565f89d2fc5" "data/Restaurants_Train_v2.xml" \
+            "f21509cfa37e16534cd5b2da043be487355b64ef48fe8d6aaacaeca6b49cc0fb" "data/Restaurants_Test_Gold.xml" \
+            | sha256sum --check
 
       - name: Train and evaluate supervised ABSA
         run: |
@@ -55,6 +57,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: semeval14-absa-results
-          path: outputs/semeval14/
+          path: |
+            outputs/semeval14/semeval_absa_metrics.json
+            outputs/semeval14/supervised_absa_models.joblib
           if-no-files-found: error
           retention-days: 30

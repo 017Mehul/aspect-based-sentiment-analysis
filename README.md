@@ -218,3 +218,11 @@ Use `GET /ready` for readiness and `GET /health` for liveness. An invalid config
 artifact fails automatic inference with 503 rather than silently switching models.
 Manual aspect terms remain an explicitly labelled heuristic. Validate held-out
 joint exact-span/polarity performance in the intended deployment domain before release.
+
+A local SemEval Restaurants reproduction with 3,041 training and 800 test
+sentences recorded **0.561 joint exact-span/polarity F1**. The resulting
+artifact passed `/ready` and `/analyze`; this is research evidence in the
+restaurant domain, not a release recommendation or a general accuracy claim.
+The SemEval workflow pins both corpus checksums and excludes predictions
+containing raw source text from its uploaded evaluation artifact. Promote only
+an independently approved bundle after validating the target review domain.
