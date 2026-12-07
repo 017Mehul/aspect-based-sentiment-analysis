@@ -9,9 +9,11 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 app = FastAPI(
@@ -23,7 +25,18 @@ app = FastAPI(
 
 class AnalyzeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
-    aspects: list[str] | None = Field(default=None, max_length=20)
+    aspects: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=20)
+
+
+@app.exception_handler(RequestValidationError)
+async def reject_invalid_input(_request: Request, _error: RequestValidationError) -> JSONResponse:
+    # FastAPI's default validation payload includes validation inputs. Reviews
+    # and manually entered aspects may contain sensitive information.
+    return JSONResponse(
+        {"detail": "Send a review of 1 to 4,000 characters and at most 20 aspect terms of up to 120 characters each."},
+        status_code=422,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @lru_cache(maxsize=1)
@@ -77,7 +90,9 @@ def ready(response: Response) -> dict[str, Any]:
 
 
 @app.post("/analyze")
-def analyze(payload: AnalyzeRequest) -> dict[str, Any]:
+def analyze(payload: AnalyzeRequest, response: Response = None) -> dict[str, Any]:
+    if response is not None:
+        response.headers["Cache-Control"] = "no-store"
     from absa_project import clean_text, extract_aspects, predict_aspect_sentiment
 
     text = payload.text.strip()

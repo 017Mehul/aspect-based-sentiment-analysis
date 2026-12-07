@@ -44,3 +44,24 @@ def test_evidence_spans_are_exact_and_aspect_specific(monkeypatch):
     for item in (camera, battery):
         for span in item["evidence_spans"]:
             assert text[span["start"]:span["end"]] == span["text"]
+
+
+def test_validation_errors_do_not_echo_review_or_aspect_text():
+    from fastapi.testclient import TestClient
+
+    with TestClient(api.app) as client:
+        response = client.post("/analyze", json={"text": "private review", "aspects": ["private aspect" * 12]})
+    assert response.status_code == 422
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "private" not in response.text
+
+
+def test_successful_http_analysis_prevents_caching(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(api, "_load_review_model", lambda: None)
+    with TestClient(api.app) as client:
+        response = client.post("/analyze", json={"text": "The coffee is excellent.", "aspects": ["coffee"]})
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json()["aspects"][0]["sentiment"] == "positive"

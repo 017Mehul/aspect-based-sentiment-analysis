@@ -37,9 +37,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Keep the review under 4,000 characters." }, { status: 400 });
   }
 
-  const aspects = Array.isArray(payload.aspects)
-    ? payload.aspects.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean).slice(0, 20)
-    : [];
+  const rawAspects = payload.aspects;
+  const invalidAspects = rawAspects != null && (
+    !Array.isArray(rawAspects) || rawAspects.length > 20 ||
+    rawAspects.some((item: unknown) => typeof item !== "string" || Array.from(item).length > 120)
+  );
+  if (invalidAspects) {
+    return NextResponse.json({ error: "Enter up to 20 aspect terms of 120 characters each." }, { status: 422 });
+  }
+  const aspects = Array.isArray(rawAspects) ? rawAspects.map((item: string) => item.trim()).filter(Boolean) : [];
 
   const backend = process.env.ABSA_API_URL?.trim().replace(/\/$/, "");
   if (!backend) {
